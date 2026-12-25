@@ -2,99 +2,811 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AtomPath</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AtomPath — Apprends la chimie en jouant</title>
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#10b981" />
+  <meta name="theme-color" content="#0f172a" />
   <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; }
-    .wrap { max-width: 480px; margin: 0 auto; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
-    .badge { background: #1e293b; border: 1px solid #334155; padding: 6px 12px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
-    .tile { background: #1e293b; border: 2px solid #334155; border-radius: 16px; padding: 12px; text-align: left; color: #f8fafc; cursor: pointer; }
-    .tile.done { border-color: #10b981; background: #064e3b; }
-    .num { font-size: 11px; color: #94a3b8; }
-    .sym { font-size: 26px; font-weight: 700; color: #34d399; margin: 4px 0; }
-    .name { font-size: 13px; }
-    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 18px; }
-    .opts { display: grid; gap: 10px; margin-top: 12px; }
-    button.opt { background: #0f172a; border: 1px solid #475569; color: #f8fafc; padding: 12px; border-radius: 12px; text-align: left; font-size: 14px; cursor: pointer; }
-    .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
-    .reset { margin-top: 14px; background: transparent; border: 1px solid #475569; color: #94a3b8; padding: 8px 12px; border-radius: 10px; font-size: 12px; cursor: pointer; }
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-dark: #059669;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    .app { max-width: 520px; margin: 0 auto; min-height: 100vh; }
+
+    /* Top Stats Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--surface2);
+      padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .stat-pill {
+      display: flex; align-items: center; gap: 5px;
+      font-weight: 700; font-size: 13px;
+      background: var(--surface);
+      padding: 6px 10px; border-radius: 999px;
+      border: 1px solid var(--surface2);
+    }
+    .stat-streak { color: var(--amber); }
+    .stat-gems { color: var(--blue); }
+    .stat-hearts { color: var(--red); }
+    .stat-xp { color: var(--green); }
+
+    /* Banners & Sections */
+    .banner {
+      margin: 14px; padding: 14px; border-radius: 16px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--surface2);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .banner h3 { margin: 0 0 4px; font-size: 15px; }
+    .banner p { margin: 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      border: none; border-radius: 12px; padding: 11px 16px;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--green); color: #022c22; }
+    .btn-blue { background: var(--blue); color: #082f49; }
+    .btn-amber { background: var(--amber); color: #451a03; }
+    .btn-outline { background: transparent; border: 1px solid var(--surface2); color: var(--text); }
+    .btn-full { width: 100%; }
+
+    /* Winding Path */
+    .section-header {
+      margin: 18px 14px 8px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .section-header h2 { margin: 0; font-size: 16px; }
+    .section-header span { font-size: 12px; opacity: 0.9; }
+    .medal-badge {
+      background: rgba(0,0,0,0.28); padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 700;
+    }
+
+    .path-container {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 10px 0 18px; position: relative;
+    }
+    .path-node {
+      margin: 10px 0;
+      display: flex; flex-direction: column; align-items: center;
+      transition: transform 0.2s;
+    }
+    .elem-tile {
+      width: 78px; height: 84px;
+      border-radius: 14px;
+      border: 3px solid #475569;
+      background: #1e293b;
+      color: #94a3b8;
+      display: flex; flex-direction: column;
+      justify-content: space-between; align-items: center;
+      padding: 6px 4px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #0b1120;
+      position: relative;
+    }
+    .elem-tile .num { font-size: 11px; font-weight: 700; align-self: flex-start; padding-left: 4px; }
+    .elem-tile .sym { font-size: 28px; font-weight: 800; line-height: 1; }
+    .elem-tile .mass { font-size: 10px; opacity: 0.85; }
+    .elem-tile.locked { opacity: 0.55; cursor: not-allowed; filter: grayscale(1); }
+    .elem-tile.active {
+      border-color: #38bdf8;
+      color: #f8fafc;
+      box-shadow: 0 6px 0 #0284c7, 0 0 18px rgba(56, 189, 248, 0.35);
+      animation: pulse 2s infinite;
+    }
+    .elem-tile.done {
+      color: #ffffff;
+      border-color: rgba(255,255,255,0.45);
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .node-label { font-size: 11px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+
+    /* Views & Modals */
+    .view { display: none; padding: 14px; }
+    .view.active { display: block; }
+    .card {
+      background: var(--surface); border: 1px solid var(--surface2);
+      border-radius: 18px; padding: 18px; margin-bottom: 14px;
+    }
+    .progress-bar {
+      width: 100%; height: 10px; background: var(--bg);
+      border-radius: 999px; overflow: hidden; margin-bottom: 14px;
+    }
+    .progress-fill { height: 100%; background: var(--green); transition: width 0.25s ease; }
+
+    .opt-list { display: grid; gap: 10px; margin-top: 14px; }
+    .opt-btn {
+      background: var(--bg); border: 2px solid var(--surface2);
+      color: var(--text); border-radius: 12px; padding: 13px;
+      text-align: left; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .opt-btn.selected { border-color: var(--blue); background: rgba(56,189,248,0.12); }
+    .opt-btn.correct { border-color: var(--green); background: rgba(16,185,129,0.18); }
+    .opt-btn.wrong { border-color: var(--red); background: rgba(239,68,68,0.18); }
+
+    .match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .text-input {
+      width: 100%; background: var(--bg); border: 2px solid var(--surface2);
+      color: var(--text); border-radius: 12px; padding: 13px;
+      font-size: 16px; margin-top: 12px;
+    }
+    .eq-box {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-size: 18px; font-weight: 700; flex-wrap: wrap;
+      background: var(--bg); padding: 16px; border-radius: 12px; margin-top: 12px;
+    }
+    .eq-input {
+      width: 44px; text-align: center; font-size: 18px; font-weight: 700;
+      padding: 6px; border-radius: 8px; border: 2px solid var(--blue);
+      background: var(--surface); color: var(--text);
+    }
+
+    .feedback {
+      margin-top: 14px; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    }
+    .feedback.ok { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid var(--green); }
+    .feedback.err { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid var(--red); }
+
+    /* League List */
+    .league-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; border-radius: 12px; background: var(--bg);
+      margin-bottom: 8px; border: 1px solid var(--surface2);
+    }
+    .league-row.me { border-color: var(--blue); background: rgba(56,189,248,0.12); }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--surface2);
+      display: flex; justify-content: space-around;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+      max-width: 520px; margin: 0 auto;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      font-size: 11px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 4px 12px;
+    }
+    .nav-btn.active { color: var(--blue); }
+    .nav-icon { font-size: 20px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
-      <h1 style="margin:0;font-size:22px;">AtomPath</h1>
-      <div class="badge" id="score">Progression : 0 / 3</div>
-    </div>
-    <div class="grid" id="tiles"></div>
-    <div class="panel" id="quiz">
-      <div style="color:#94a3b8;font-size:13px;">Choisis une tuile pour lancer le défi.</div>
-    </div>
-    <button class="reset" id="resetBtn" type="button">Réinitialiser la progression</button>
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar" id="topbar" style="display:none;">
+    <div class="stat-pill stat-streak" id="statStreak">🔥 0j</div>
+    <div class="stat-pill stat-gems" id="statGems">💎 0</div>
+    <div class="stat-pill stat-xp" id="statXp">⭐ 0 XP</div>
+    <div class="stat-pill stat-hearts" id="statHearts">❤️ 5</div>
   </div>
-  <script>
-    const lessons = [
-      { id: "H", num: 1, name: "Hydrogène", q: "Combien de protons a un atome d'hydrogène neutre ?", opts: ["1", "2", "4"], ans: 0 },
-      { id: "He", num: 2, name: "Hélium", q: "Quel est le symbole chimique de l'hélium ?", opts: ["H", "He", "El"], ans: 1 },
-      { id: "C", num: 6, name: "Carbone", q: "Quel élément forme la base de la chimie organique ?", opts: ["Oxygène", "Carbone", "Azote"], ans: 1 }
-    ];
-    const done = new Set(JSON.parse(localStorage.getItem("atompath_done") || "[]"));
-    const tilesEl = document.getElementById("tiles");
-    const quizEl = document.getElementById("quiz");
-    const scoreEl = document.getElementById("score");
 
-    function renderTiles() {
-      scoreEl.textContent = `Progression : ${done.size} / ${lessons.length}`;
-      tilesEl.innerHTML = "";
-      lessons.forEach((item, idx) => {
-        const btn = document.createElement("button");
-        btn.className = "tile" + (done.has(item.id) ? " done" : "");
-        btn.innerHTML = `<div class="num">${item.num}</div><div class="sym">${item.id}</div><div class="name">${item.name}</div>`;
-        btn.onclick = () => openLesson(idx);
-        tilesEl.appendChild(btn);
-      });
+  <!-- ONBOARDING / PLACEMENT TEST VIEW -->
+  <div class="view" id="viewPlacement">
+    <div class="card" style="text-align:center; padding:26px 18px;">
+      <div style="font-size:42px;">⚛️</div>
+      <h1 style="margin:10px 0 8px;">Bienvenue sur AtomPath</h1>
+      <p style="color:var(--muted); font-size:14px; line-height:1.5;">
+        Avant de commencer, réponds à 3 questions rapides pour trouver ton point de départ idéal sur le parcours du tableau périodique.
+      </p>
+      <button class="btn btn-primary btn-full" style="margin-top:16px;" onclick="startPlacement()">Commencer le test</button>
+      <button class="btn btn-outline btn-full" style="margin-top:8px;" onclick="skipPlacement()">Je débute complètement (partir de zéro)</button>
+    </div>
+    <div class="card" id="placementQuiz" style="display:none;"></div>
+  </div>
+
+  <!-- HOME: WINDING PATH VIEW -->
+  <div class="view" id="viewPath">
+    <div class="banner" id="reviewBanner" style="display:none;">
+      <div>
+        <h3>🔁 Révision du matin</h3>
+        <p id="reviewCountText">Questions à revoir</p>
+      </div>
+      <button class="btn btn-amber" onclick="startReviewLesson()">Réviser</button>
+    </div>
+
+    <div class="banner" id="heartsBanner" style="display:none;">
+      <div>
+        <h3>❤️ Plus de cœurs</h3>
+        <p>Fais une révision pour regagner des cœurs.</p>
+      </div>
+      <button class="btn btn-blue" onclick="startReviewLesson(true)">Regagner +2</button>
+    </div>
+
+    <div id="pathRoot"></div>
+  </div>
+
+  <!-- LESSON VIEW -->
+  <div class="view" id="viewLesson">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <button class="btn btn-outline" style="padding:6px 12px; font-size:12px;" onclick="switchView('path')">✕ Quitter</button>
+      <span id="lessonTag" style="font-size:12px; color:var(--muted); font-weight:700;"></span>
+      <span id="lessonHearts" style="font-size:14px; font-weight:700; color:var(--red);">❤️ 5</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="lessonProgress" style="width:0%;"></div></div>
+    <div class="card" id="questionBox"></div>
+    <div id="lessonFeedback"></div>
+    <button class="btn btn-primary btn-full" id="lessonNextBtn" style="display:none; margin-top:12px;" onclick="nextQuestion()">Continuer</button>
+  </div>
+
+  <!-- LEAGUE VIEW -->
+  <div class="view" id="viewLeague">
+    <div class="card">
+      <h2 style="margin:0 0 6px;">🏆 Ligue Bronze (Semaine)</h2>
+      <p style="margin:0 0 14px; font-size:13px; color:var(--muted);">Gagne des XP dans les leçons pour monter en haut du classement.</p>
+      <div id="leagueList"></div>
+    </div>
+  </div>
+
+  <!-- PROFILE & MEDALS VIEW -->
+  <div class="view" id="viewProfile">
+    <div class="card">
+      <h2 style="margin:0 0 12px;">👤 Ton Parcours</h2>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="stat-pill" style="justify-content:center; padding:12px; border-radius:12px;" id="profStreak">🔥 0 jours</div>
+        <div class="stat-pill" style="justify-content:center; padding:12px; border-radius:12px;" id="profXp">⭐ 0 XP</div>
+        <div class="stat-pill" style="justify-content:center; padding:12px; border-radius:12px;" id="profGems">💎 0 gemmes</div>
+        <div class="stat-pill" style="justify-content:center; padding:12px; border-radius:12px;" id="profMedals">🏅 0 / 3 médailles</div>
+      </div>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; background:var(--bg); padding:12px; border-radius:12px;">
+        <div>
+          <div style="font-weight:700; font-size:14px;">🧊 Gel de série</div>
+          <div style="font-size:12px; color:var(--muted);" id="freezeStatus">Protège ta série si tu rates un jour (50 gemmes).</div>
+        </div>
+        <button class="btn btn-blue" style="padding:8px 12px; font-size:12px;" onclick="buyStreakFreeze()">Acheter</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px;">🏅 Médailles de section</h3>
+      <div id="medalsList" style="display:grid; gap:8px;"></div>
+    </div>
+
+    <button class="btn btn-outline btn-full" style="color:var(--red); border-color:var(--red);" onclick="resetAll()">Réinitialiser toute l'application</button>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav" id="bottomNav" style="display:none;">
+    <button class="nav-btn active" id="nav-path" onclick="switchView('path')"><span class="nav-icon">🗺️</span>Parcours</button>
+    <button class="nav-btn" id="nav-league" onclick="switchView('league')"><span class="nav-icon">🏆</span>Ligue</button>
+    <button class="nav-btn" id="nav-profile" onclick="switchView('profile')"><span class="nav-icon">👤</span>Profil</button>
+  </nav>
+
+</div>
+
+<script>
+const STORAGE_KEY = "atompath_full_v1";
+
+/* ---------- CURRICULUM DATA ---------- */
+const SECTIONS = [
+  {
+    id: "sec1",
+    title: "1. Matière & Atomes",
+    subtitle: "Les briques de l'univers",
+    color: "#10b981",
+    medal: "Médaille de l'Atome",
+    tiles: [
+      {
+        id: "H", num: 1, sym: "H", mass: "1.008", name: "Hydrogène",
+        questions: [
+          { id: "h_1", type: "mcq", q: "Combien de protons possède un atome d'hydrogène ?", opts: ["1", "2", "4"], ans: 0 },
+          { id: "h_2", type: "fill", q: "Complète : L'élément le plus léger de l'univers s'appelle l'____.", ans: "hydrogène", alt: "hydrogene" },
+          { id: "h_3", type: "match", q: "Associe chaque symbole à son nom :", pairs: [["H", "Hydrogène"], ["p+", "Proton"], ["e-", "Électron"]] }
+        ]
+      },
+      {
+        id: "He", num: 2, sym: "He", mass: "4.002", name: "Hélium",
+        questions: [
+          { id: "he_1", type: "mcq", q: "Quel est le numéro atomique de l'hélium ?", opts: ["1", "2", "4"], ans: 1 },
+          { id: "he_2", type: "fill", q: "Quel est le symbole chimique de l'hélium ?", ans: "He" },
+          { id: "he_3", type: "mcq", q: "Pourquoi l'hélium est-il un gaz noble ?", opts: ["Sa couche externe est pleine", "Il est radioactif", "C'est un métal"], ans: 0 }
+        ]
+      },
+      {
+        id: "Li", num: 3, sym: "Li", mass: "6.94", name: "Lithium",
+        questions: [
+          { id: "li_1", type: "mcq", q: "Dans quelle période du tableau périodique est le lithium ?", opts: ["Période 1", "Période 2", "Période 3"], ans: 1 },
+          { id: "li_2", type: "match", q: "Associe :", pairs: [["Li", "Lithium"], ["He", "Hélium"], ["Z", "Numéro atomique"]] }
+        ]
+      }
+    ]
+  },
+  {
+    id: "sec2",
+    title: "2. Tableau Périodique",
+    subtitle: "Familles & propriétés",
+    color: "#38bdf8",
+    medal: "Médaille Périodique",
+    tiles: [
+      {
+        id: "C", num: 6, sym: "C", mass: "12.011", name: "Carbone",
+        questions: [
+          { id: "c_1", type: "mcq", q: "Combien de liaisons covalentes forme typiquement le carbone ?", opts: ["2", "4", "6"], ans: 1 },
+          { id: "c_2", type: "fill", q: "Le symbole du carbone est la lettre ____.", ans: "C" }
+        ]
+      },
+      {
+        id: "O", num: 8, sym: "O", mass: "15.999", name: "Oxygène",
+        questions: [
+          { id: "o_1", type: "mcq", q: "Quel est le numéro atomique de l'oxygène ?", opts: ["6", "8", "16"], ans: 1 },
+          { id: "o_2", type: "balance", q: "Équilibre la formation de l'eau :", lhs: "H₂ + O₂", rhs: "H₂O", parts: [2, 1, 2], text: ["__ H₂ + ", "__ O₂ → ", "__ H₂O"] }
+        ]
+      },
+      {
+        id: "Na", num: 11, sym: "Na", mass: "22.990", name: "Sodium",
+        questions: [
+          { id: "na_1", type: "fill", q: "Le symbole du sodium vient du latin Natrium : ____.", ans: "Na" },
+          { id: "na_2", type: "match", q: "Associe chaque élément :", pairs: [["C", "Carbone"], ["O", "Oxygène"], ["Na", "Sodium"]] }
+        ]
+      }
+    ]
+  },
+  {
+    id: "sec3",
+    title: "3. Liaisons & Réactions",
+    subtitle: "Chimie organique & équations",
+    color: "#a855f7",
+    medal: "Médaille du Chimiste",
+    tiles: [
+      {
+        id: "Cl", num: 17, sym: "Cl", mass: "35.45", name: "Chlore",
+        questions: [
+          { id: "cl_1", type: "mcq", q: "NaCl (le sel de table) est une liaison :", opts: ["Ionique", "Métallique", "Inexistante"], ans: 0 },
+          { id: "cl_2", type: "balance", q: "Équilibre la formation du sel :", lhs: "Na + Cl₂", rhs: "NaCl", parts: [2, 1, 2], text: ["__ Na + ", "__ Cl₂ → ", "__ NaCl"] }
+        ]
+      },
+      {
+        id: "CH4", num: 6, sym: "CH₄", mass: "16.04", name: "Méthane",
+        questions: [
+          { id: "ch4_1", type: "mcq", q: "Le méthane (CH₄) est la base de quelle chimie ?", opts: ["Nucléaire", "Organique", "Thermique"], ans: 1 },
+          { id: "ch4_2", type: "fill", q: "Dans CH₄, il y a 1 atome de carbone et ____ d'hydrogène.", ans: "4" }
+        ]
+      }
+    ]
+  }
+];
+
+const PLACEMENT_QS = [
+  { q: "Quel est le symbole chimique de l'oxygène ?", opts: ["Ox", "O", "Og"], ans: 1 },
+  { q: "Quel numéro représente le nombre de protons d'un atome ?", opts: ["Numéro atomique (Z)", "Masse molaire", "Période"], ans: 0 },
+  { q: "Quelle est la formule du sel de table ?", opts: ["H₂O", "NaCl", "CO₂"], ans: 1 }
+];
+
+const ALL_TILES = SECTIONS.flatMap(s => s.tiles.map(t => ({ ...t, sectionId: s.id, color: s.color })));
+const QUESTION_MAP = {};
+ALL_TILES.forEach(t => t.questions.forEach(q => { QUESTION_MAP[q.id] = q; }));
+
+/* ---------- STATE & PERSISTENCE ---------- */
+function defaultState() {
+  return {
+    onboarded: false,
+    xp: 0,
+    gems: 20,
+    hearts: 5,
+    streak: 0,
+    lastStudyDate: null,
+    freezeCount: 0,
+    completedTiles: [],
+    srs: {} // { questionId: { stage: 0..2, nextDue: timestamp } }
+  };
+}
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaultState();
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  updateTopBar();
+}
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+function checkStreakOnAction() {
+  const today = todayStr();
+  if (state.lastStudyDate === today) return;
+  if (!state.lastStudyDate) {
+    state.streak = 1;
+  } else {
+    const diffDays = Math.round((new Date(today) - new Date(state.lastStudyDate)) / 86400000);
+    if (diffDays === 1) state.streak += 1;
+    else if (diffDays > 1) {
+      if (state.freezeCount > 0) {
+        state.freezeCount -= 1;
+      } else {
+        state.streak = 1;
+      }
     }
+  }
+  state.lastStudyDate = today;
+}
 
-    function openLesson(idx) {
-      const item = lessons[idx];
-      quizEl.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">${item.name} (${item.id})</div><div>${item.q}</div><div class="opts" id="opts"></div><div class="msg" id="msg"></div>`;
-      const optsEl = document.getElementById("opts");
-      item.opts.forEach((opt, i) => {
-        const b = document.createElement("button");
-        b.className = "opt";
-        b.textContent = opt;
-        b.onclick = () => {
-          const msg = document.getElementById("msg");
-          if (i === item.ans) {
-            done.add(item.id);
-            localStorage.setItem("atompath_done", JSON.stringify([...done]));
-            msg.textContent = "Validé ! Tuile débloquée.";
-            msg.style.color = "#34d399";
-            renderTiles();
-          } else {
-            msg.textContent = "Pas tout à fait, essaie encore.";
-            msg.style.color = "#fbbf24";
-          }
-        };
-        optsEl.appendChild(b);
-      });
+/* ---------- UI HELPERS ---------- */
+function updateTopBar() {
+  document.getElementById("statStreak").textContent = `🔥 ${state.streak}j`;
+  document.getElementById("statGems").textContent = `💎 ${state.gems}`;
+  document.getElementById("statXp").textContent = `⭐ ${state.xp} XP`;
+  document.getElementById("statHearts").textContent = `❤️ ${state.hearts}`;
+  document.getElementById("lessonHearts").textContent = `❤️ ${state.hearts}`;
+}
+
+function switchView(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("topbar").style.display = name === "placement" ? "none" : "flex";
+  document.getElementById("bottomNav").style.display = (name === "placement" || name === "lesson") ? "none" : "flex";
+
+  if (name === "placement") document.getElementById("viewPlacement").classList.add("active");
+  if (name === "path") { document.getElementById("viewPath").classList.add("active"); document.getElementById("nav-path").classList.add("active"); renderPath(); }
+  if (name === "lesson") document.getElementById("viewLesson").classList.add("active");
+  if (name === "league") { document.getElementById("viewLeague").classList.add("active"); document.getElementById("nav-league").classList.add("active"); renderLeague(); }
+  if (name === "profile") { document.getElementById("viewProfile").classList.add("active"); document.getElementById("nav-profile").classList.add("active"); renderProfile(); }
+  updateTopBar();
+}
+
+/* ---------- PLACEMENT TEST ---------- */
+let placementIdx = 0, placementScore = 0;
+function startPlacement() {
+  placementIdx = 0; placementScore = 0;
+  document.getElementById("placementQuiz").style.display = "block";
+  renderPlacementQ();
+}
+function renderPlacementQ() {
+  const box = document.getElementById("placementQuiz");
+  const item = PLACEMENT_QS[placementIdx];
+  box.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Question ${placementIdx+1} / ${PLACEMENT_QS.length}</div>
+    <h3 style="margin:0 0 10px;">${item.q}</h3>
+    <div class="opt-list">${item.opts.map((o, i) => `<button class="opt-btn" onclick="answerPlacement(${i})">${o}</button>`).join("")}</div>`;
+}
+function answerPlacement(i) {
+  if (i === PLACEMENT_QS[placementIdx].ans) placementScore++;
+  placementIdx++;
+  if (placementIdx < PLACEMENT_QS.length) {
+    renderPlacementQ();
+  } else {
+    state.onboarded = true;
+    if (placementScore === 3) {
+      state.completedTiles = ["H", "He", "Li"];
+      state.xp = 60;
+    } else if (placementScore === 2) {
+      state.completedTiles = ["H"];
+      state.xp = 20;
     }
+    saveState();
+    switchView("path");
+  }
+}
+function skipPlacement() {
+  state.onboarded = true;
+  saveState();
+  switchView("path");
+}
 
-    document.getElementById("resetBtn").onclick = () => {
-      done.clear();
-      localStorage.removeItem("atompath_done");
-      renderTiles();
-      quizEl.innerHTML = `<div style="color:#94a3b8;font-size:13px;">Progression remise à zéro.</div>`;
-    };
+/* ---------- WINDING PATH RENDER ---------- */
+function getDueReviews() {
+  const now = Date.now();
+  return Object.keys(state.srs).filter(id => state.srs[id].nextDue <= now && QUESTION_MAP[id]);
+}
 
-    renderTiles();
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+function renderPath() {
+  const due = getDueReviews();
+  document.getElementById("reviewBanner").style.display = due.length > 0 ? "flex" : "none";
+  document.getElementById("reviewCountText").textContent = `${due.length} question(s) à revoir (répétition espacée)`;
+  document.getElementById("heartsBanner").style.display = state.hearts <= 0 ? "flex" : "none";
+
+  const root = document.getElementById("pathRoot");
+  root.innerHTML = "";
+  const offsets = [0, 56, 0, -56]; // Winding left / center / right curve
+  let globalIndex = 0;
+
+  SECTIONS.forEach(sec => {
+    const doneInSec = sec.tiles.filter(t => state.completedTiles.includes(t.id)).length;
+    const secEarned = doneInSec === sec.tiles.length;
+
+    const hdr = document.createElement("div");
+    hdr.className = "section-header";
+    hdr.style.background = sec.color;
+    hdr.innerHTML = `<div><h2>${sec.title}</h2><span>${sec.subtitle}</span></div>
+      <div class="medal-badge">${secEarned ? "🏅 Obtenue" : `${doneInSec}/${sec.tiles.length}`}</div>`;
+    root.appendChild(hdr);
+
+    const path = document.createElement("div");
+    path.className = "path-container";
+
+    sec.tiles.forEach(tile => {
+      const idx = globalIndex++;
+      const isDone = state.completedTiles.includes(tile.id);
+      const isUnlocked = idx === 0 || state.completedTiles.includes(ALL_TILES[idx - 1].id);
+      const isActive = isUnlocked && !isDone;
+      const shift = offsets[idx % offsets.length];
+
+      const node = document.createElement("div");
+      node.className = "path-node";
+      node.style.transform = `translateX(${shift}px)`;
+
+      const btn = document.createElement("button");
+      btn.className = "elem-tile" + (isDone ? " done" : isActive ? " active" : " locked");
+      if (isDone) btn.style.background = sec.color;
+      btn.innerHTML = `<div class="num">${tile.num}</div><div class="sym">${tile.sym}</div><div class="mass">${tile.mass}</div>`;
+      btn.onclick = () => {
+        if (!isUnlocked) return;
+        if (state.hearts <= 0) {
+          alert("Tu n'as plus de cœurs ! Fais une révision pour en regagner.");
+          return;
+        }
+        startTileLesson(tile);
+      };
+
+      const lbl = document.createElement("div");
+      lbl.className = "node-label";
+      lbl.textContent = tile.name;
+
+      node.appendChild(btn);
+      node.appendChild(lbl);
+      path.appendChild(node);
+    });
+    root.appendChild(path);
+  });
+}
+
+/* ---------- LESSON ENGINE ---------- */
+let activeSession = null; // { mode: 'tile'|'review', tile, questions, index, mistakes, restoreHearts }
+
+function startTileLesson(tile) {
+  activeSession = {
+    mode: "tile", tile,
+    questions: [...tile.questions],
+    index: 0, mistakes: 0, restoreHearts: false
+  };
+  document.getElementById("lessonTag").textContent = `${tile.name} (${tile.sym})`;
+  switchView("lesson");
+  renderQuestion();
+}
+
+function startReviewLesson(forHearts = false) {
+  const due = getDueReviews();
+  let qs = due.map(id => QUESTION_MAP[id]);
+  if (qs.length === 0) {
+    qs = [ALL_TILES[0].questions[0], ALL_TILES[1].questions[0]];
+  }
+  activeSession = {
+    mode: "review", tile: null,
+    questions: qs.slice(0, 5),
+    index: 0, mistakes: 0, restoreHearts: forHearts
+  };
+  document.getElementById("lessonTag").textContent = forHearts ? "Révision (Cœurs)" : "Révision du matin";
+  switchView("lesson");
+  renderQuestion();
+}
+
+let matchSelectedLeft = null, matchedPairs = 0;
+
+function renderQuestion() {
+  const s = activeSession;
+  const q = s.questions[s.index];
+  document.getElementById("lessonProgress").style.width = `${(s.index / s.questions.length) * 100}%`;
+  document.getElementById("lessonFeedback").innerHTML = "";
+  document.getElementById("lessonNextBtn").style.display = "none";
+
+  const box = document.getElementById("questionBox");
+  matchSelectedLeft = null; matchedPairs = 0;
+
+  if (q.type === "mcq") {
+    box.innerHTML = `<div style="font-size:12px;color:var(--blue);font-weight:700;">CHOIX MULTIPLE</div>
+      <h3 style="margin:8px 0;">${q.q}</h3>
+      <div class="opt-list">${q.opts.map((o, i) => `<button class="opt-btn" onclick="checkMcq(${i}, this)">${o}</button>`).join("")}</div>`;
+  } else if (q.type === "fill") {
+    box.innerHTML = `<div style="font-size:12px;color:var(--amber);font-weight:700;">COMPLÈTE</div>
+      <h3 style="margin:8px 0;">${q.q}</h3>
+      <input class="text-input" id="fillAns" placeholder="Tape ta réponse..." />
+      <button class="btn btn-blue btn-full" style="margin-top:12px;" onclick="checkFill()">Vérifier</button>`;
+  } else if (q.type === "match") {
+    const lefts = q.pairs.map(p => p[0]);
+    const rights = [...q.pairs.map(p => p[1])].sort(() => Math.random() - 0.5);
+    box.innerHTML = `<div style="font-size:12px;color:var(--purple);font-weight:700;">ASSOCIE LES PAIRES</div>
+      <h3 style="margin:8px 0;">${q.q}</h3>
+      <div class="match-grid">
+        <div style="display:grid;gap:8px;">${lefts.map(l => `<button class="opt-btn" data-side="L" data-val="${l}" onclick="pickMatch(this)">${l}</button>`).join("")}</div>
+        <div style="display:grid;gap:8px;">${rights.map(r => `<button class="opt-btn" data-side="R" data-val="${r}" onclick="pickMatch(this)">${r}</button>`).join("")}</div>
+      </div>`;
+  } else if (q.type === "balance") {
+    box.innerHTML = `<div style="font-size:12px;color:var(--green);font-weight:700;">ÉQUILIBRE L'ÉQUATION</div>
+      <h3 style="margin:8px 0;">${q.q}</h3>
+      <div class="eq-box">
+        <input class="eq-input" type="number" id="eq0" value="1" min="1" max="9" /> H/Na
+        + <input class="eq-input" type="number" id="eq1" value="1" min="1" max="9" /> O₂/Cl₂
+        → <input class="eq-input" type="number" id="eq2" value="1" min="1" max="9" />
+      </div>
+      <div style="font-size:13px;color:var(--muted);text-align:center;margin-top:8px;">${q.lhs} → ${q.rhs}</div>
+      <button class="btn btn-blue btn-full" style="margin-top:12px;" onclick="checkBalance()">Vérifier l'équation</button>`;
+  }
+}
+
+function recordResult(qId, isOk, msg) {
+  const fb = document.getElementById("lessonFeedback");
+  if (isOk) {
+    state.xp += 10;
+    fb.innerHTML = `<div class="feedback ok">✅ ${msg || "Bonne réponse ! +10 XP"}</div>`;
+    if (state.srs[qId]) {
+      const stage = state.srs[qId].stage + 1;
+      const days = stage === 1 ? 3 : 7;
+      if (stage >= 3) delete state.srs[qId];
+      else state.srs[qId] = { stage, nextDue: Date.now() + days * 86400000 };
     }
-  </script>
+  } else {
+    activeSession.mistakes++;
+    if (activeSession.mode === "tile") state.hearts = Math.max(0, state.hearts - 1);
+    state.srs[qId] = { stage: 0, nextDue: Date.now() + 86400000 }; // Revoir dans 1 jour
+    fb.innerHTML = `<div class="feedback err">❌ ${msg || "Mauvaise réponse. Ajoutée à ta révision de demain."}</div>`;
+  }
+  saveState();
+  document.getElementById("lessonNextBtn").style.display = "block";
+}
+
+function checkMcq(i, btn) {
+  if (document.getElementById("lessonNextBtn").style.display === "block") return;
+  const q = activeSession.questions[activeSession.index];
+  const ok = i === q.ans;
+  btn.classList.add(ok ? "correct" : "wrong");
+  recordResult(q.id, ok, ok ? "Parfait ! +10 XP" : `Réponse : ${q.opts[q.ans]}`);
+}
+
+function checkFill() {
+  if (document.getElementById("lessonNextBtn").style.display === "block") return;
+  const q = activeSession.questions[activeSession.index];
+  const val = document.getElementById("fillAns").value.trim().toLowerCase();
+  const ok = val === q.ans.toLowerCase() || (q.alt && val === q.alt.toLowerCase());
+  recordResult(q.id, ok, ok ? "Exact ! +10 XP" : `Bonne réponse : ${q.ans}`);
+}
+
+function pickMatch(btn) {
+  if (btn.classList.contains("correct")) return;
+  const q = activeSession.questions[activeSession.index];
+  if (btn.dataset.side === "L") {
+    document.querySelectorAll('[data-side="L"]').forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    matchSelectedLeft = btn;
+  } else if (matchSelectedLeft) {
+    const lVal = matchSelectedLeft.dataset.val;
+    const rVal = btn.dataset.val;
+    const isMatch = q.pairs.some(p => p[0] === lVal && p[1] === rVal);
+    if (isMatch) {
+      matchSelectedLeft.classList.remove("selected");
+      matchSelectedLeft.classList.add("correct");
+      btn.classList.add("correct");
+      matchSelectedLeft = null;
+      matchedPairs++;
+      if (matchedPairs === q.pairs.length) {
+        recordResult(q.id, true, "Toutes les paires trouvées ! +10 XP");
+      }
+    } else {
+      btn.classList.add("wrong");
+      setTimeout(() => btn.classList.remove("wrong"), 400);
+    }
+  }
+}
+
+function checkBalance() {
+  if (document.getElementById("lessonNextBtn").style.display === "block") return;
+  const q = activeSession.questions[activeSession.index];
+  const vals = [0, 1, 2].map(i => Number(document.getElementById("eq" + i).value));
+  const ok = vals.every((v, i) => v === q.parts[i]);
+  recordResult(q.id, ok, ok ? "Équation équilibrée ! +10 XP" : `Attendu : ${q.parts.join(" , ")}`);
+}
+
+function nextQuestion() {
+  activeSession.index++;
+  if (activeSession.index < activeSession.questions.length) {
+    renderQuestion();
+  } else {
+    finishLesson();
+  }
+}
+
+function finishLesson() {
+  const s = activeSession;
+  checkStreakOnAction();
+  let bonus = 0;
+  if (s.mistakes === 0) { bonus = 15; state.xp += bonus; state.gems += 10; }
+  else { state.gems += 5; }
+
+  if (s.mode === "tile" && s.tile && !state.completedTiles.includes(s.tile.id)) {
+    state.completedTiles.push(s.tile.id);
+    state.xp += 20;
+  }
+  if (s.restoreHearts) {
+    state.hearts = Math.min(5, state.hearts + 2);
+  }
+  saveState();
+  alert(`Leçon terminée ! ${s.mistakes === 0 ? "Bonus sans faute +15 XP & +10 gemmes !" : "+5 gemmes gagnées."}`);
+  switchView("path");
+}
+
+/* ---------- LEAGUE & PROFILE ---------- */
+function renderLeague() {
+  const peers = [
+    { name: "Claire", xp: 140 },
+    { name: "Marc", xp: 95 },
+    { name: "Toi (AtomPath)", xp: state.xp, me: true },
+    { name: "Lucas", xp: 45 },
+    { name: "Sofia", xp: 20 }
+  ].sort((a, b) => b.xp - a.xp);
+
+  document.getElementById("leagueList").innerHTML = peers.map((p, i) => `
+    <div class="league-row ${p.me ? "me" : ""}">
+      <div><strong>#${i+1}</strong> ${p.name}</div>
+      <div style="color:var(--green);font-weight:700;">${p.xp} XP</div>
+    </div>
+  `).join("");
+}
+
+function renderProfile() {
+  const medalsCount = SECTIONS.filter(sec => sec.tiles.every(t => state.completedTiles.includes(t.id))).length;
+  document.getElementById("profStreak").textContent = `🔥 ${state.streak} jours`;
+  document.getElementById("profXp").textContent = `⭐ ${state.xp} XP`;
+  document.getElementById("profGems").textContent = `💎 ${state.gems} gemmes`;
+  document.getElementById("profMedals").textContent = `🏅 ${medalsCount} / ${SECTIONS.length} médailles`;
+  document.getElementById("freezeStatus").textContent = state.freezeCount > 0 ? `Tu possèdes ${state.freezeCount} gel(s) de série.` : "Protège ta série (50 gemmes).";
+
+  document.getElementById("medalsList").innerHTML = SECTIONS.map(sec => {
+    const earned = sec.tiles.every(t => state.completedTiles.includes(t.id));
+    return `<div class="league-row"><span>${earned ? "🏅" : "🔒"} ${sec.medal}</span><span style="font-size:12px;color:var(--muted);">${earned ? "Obtenue" : sec.title}</span></div>`;
+  }).join("");
+}
+
+function buyStreakFreeze() {
+  if (state.gems < 50) return alert("Il te faut 50 gemmes pour acheter un Gel de série.");
+  state.gems -= 50;
+  state.freezeCount += 1;
+  saveState();
+  renderProfile();
+}
+
+function resetAll() {
+  if (!confirm("Effacer toute ta progression AtomPath ?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = defaultState();
+  saveState();
+  switchView("placement");
+}
+
+/* ---------- INIT ---------- */
+if (state.onboarded) switchView("path");
+else switchView("placement");
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
 </body>
 </html>
+
