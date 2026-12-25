@@ -1,4 +1,4 @@
-const CACHE_NAME = "atompath-v2";
+const CACHE = "atompath-v200";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
